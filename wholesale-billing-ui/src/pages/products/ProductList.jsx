@@ -9,11 +9,13 @@ import Badge from "../../components/ui/Badge";
 import Input from "../../components/ui/Input";
 import DataTable from "../../components/ui/DataTable";
 import PageHeader from "../../components/ui/PageHeader";
+import { useToast } from "../../context/ToastContext";
 
 const categories = ["All", "Sarees", "Kurtis", "Lehengas", "Suits", "Shirts", "Dupatta", "Fabrics"];
 
 export default function ProductList() {
   const navigate = useNavigate();
+  const toast = useToast();
   const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
   const rawRoles = Array.isArray(currentUser?.roles)
     ? currentUser.roles
@@ -52,7 +54,7 @@ export default function ProductList() {
       }
     } catch (err) {
       console.error("Error loading products:", err);
-      setError("Failed to load products list.");
+      setError("Unable to retrieve product catalog. Please verify server connectivity.");
     } finally {
       setLoading(false);
     }
@@ -66,9 +68,10 @@ export default function ProductList() {
     const nextStatus = product.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
     try {
       await updateProductStatus(product.id, nextStatus);
+      toast.success(`Product "${product.name}" status updated to ${nextStatus}.`);
       loadProducts();
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to update product status.");
+      toast.error(err.response?.data?.message || "Failed to update product status. Please verify server connectivity.");
     }
   };
 

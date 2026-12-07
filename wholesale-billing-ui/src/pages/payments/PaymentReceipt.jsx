@@ -7,6 +7,7 @@ import Card from "../../components/ui/Card";
 import Badge from "../../components/ui/Badge";
 import Icon from "../../components/ui/Icon";
 import { colors, radius, shadows } from "../../utils/theme";
+import { STORE_CONFIG } from "../../utils/storeConfig";
 
 export default function PaymentReceipt() {
   const { id } = useParams();
@@ -24,7 +25,7 @@ export default function PaymentReceipt() {
         setPayment(data);
       } catch (err) {
         console.error("Error fetching payment:", err);
-        setError("Failed to load payment voucher details.");
+        setError("Unable to retrieve payment receipt voucher. Please verify voucher reference and server connectivity.");
       } finally {
         setLoading(false);
       }
@@ -172,14 +173,17 @@ export default function PaymentReceipt() {
                   <Icon name="check" size={18} />
                 </div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: colors.textPrimary, letterSpacing: "-0.5px" }}>
-                  WB-STORE WHOLESALE GARMENTS
+                  {STORE_CONFIG.tradeName}
                 </div>
               </div>
-              <div style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>
-                142/B Textile Market, Ring Road, Surat, Gujarat - 764001
+              <div style={{ fontSize: 11, fontWeight: 700, color: colors.success, textTransform: "uppercase" }}>
+                Prop: {STORE_CONFIG.legalName} • {STORE_CONFIG.constitution}
+              </div>
+              <div style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2, maxWidth: 480 }}>
+                {STORE_CONFIG.address}
               </div>
               <div style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
-                Phone: <strong style={{ color: colors.textPrimary }}>+91 98765 43210</strong> • GSTIN: <strong style={{ color: colors.textPrimary, fontFamily: "monospace" }}>24AAACW1234F1Z8</strong>
+                Phone: <strong style={{ color: colors.textPrimary }}>{STORE_CONFIG.phone}</strong> • GSTIN: <strong style={{ color: colors.textPrimary, fontFamily: "monospace" }}>{STORE_CONFIG.gstin}</strong>
               </div>
             </div>
 

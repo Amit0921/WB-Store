@@ -10,6 +10,15 @@ import Input from "../components/ui/Input";
 export default function Login() {
   const [form, setForm] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState(() => {
+    const reason = sessionStorage.getItem("logoutReason");
+    if (reason) {
+      sessionStorage.removeItem("logoutReason");
+      return reason;
+    }
+    const params = new URLSearchParams(window.location.search);
+    return params.get("reason") || "";
+  });
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
   const navigate = useNavigate();
@@ -19,11 +28,12 @@ export default function Login() {
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
     if (!form.username || !form.password) {
-      setError("Please enter both username and password.");
+      setError("Please provide both operator username and security password to proceed.");
       return;
     }
     setLoading(true);
     setError("");
+    setNotice("");
     try {
       const res = await login(form);
       const { accessToken, refreshToken, user } = res.data.data;
@@ -34,15 +44,14 @@ export default function Login() {
       localStorage.setItem("user", JSON.stringify(user));
       navigate("/dashboard");
     } catch (err) {
-      setError(err.response?.data?.message || "Invalid username or password.");
+      if (!err.response) {
+        setError("Unable to establish connection to the store billing server. Please verify network connectivity or contact system administration.");
+      } else {
+        setError(err.response?.data?.message || "Authentication failed. Please verify operator credentials and try again.");
+      }
     } finally {
       setLoading(false);
     }
-  };
-
-  const quickFill = (u, p) => {
-    setForm({ username: u, password: p });
-    setError("");
   };
 
   return (
@@ -171,8 +180,8 @@ export default function Login() {
             </div>
 
             {/* Footer */}
-            <div style={{ position: "relative", zIndex: 1, fontSize: "11px", color: "rgba(255,255,255,0.5)" }}>
-              © 2026 myBusiness Inc. Jeypore Textile Market.
+            <div style={{ position: "relative", zIndex: 1, fontSize: "11px", color: "rgba(255,255,255,0.6)" }}>
+              © 2026 KOLKATA BAZAR, Boriguma. Powered by WB-Store Enterprise.
             </div>
           </div>
 
@@ -195,6 +204,27 @@ export default function Login() {
                 Sign in with your staff or administrator credentials
               </p>
             </div>
+
+            {notice && (
+              <div
+                style={{
+                  background: "#FFFBEB",
+                  border: "1px solid #FDE68A",
+                  color: "#92400E",
+                  borderRadius: THEME.radius.md,
+                  padding: "10px 14px",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  marginBottom: 18,
+                }}
+              >
+                <Icon name="alert-triangle" size={16} color="#D97706" />
+                <span>{notice}</span>
+              </div>
+            )}
 
             {error && (
               <div

@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import MainLayout from "../../layouts/MainLayout";
 import { getCustomerSummary, getCustomerStatement } from "../../api/customerApi";
 import { THEME } from "../../utils/theme";
+import { STORE_CONFIG } from "../../utils/storeConfig";
 import Icon from "../../components/ui/Icon";
 import Button from "../../components/ui/Button";
 import Badge from "../../components/ui/Badge";
@@ -63,7 +64,7 @@ export default function CustomerSummary() {
   const totalPaid = Number(summary.totalPaidAmount || 0);
 
   const whatsappMessage = encodeURIComponent(
-    `Namaste ${shopName},\n\nYour account statement from WB-Store (Surat):\n` +
+    `Namaste ${shopName},\n\nYour account statement from ${STORE_CONFIG.tradeName} (Boriguma):\n` +
     `• Outstanding Balance Due: ₹${currentDue.toFixed(2)}\n` +
     `• Total Invoiced: ₹${totalInvoiced.toFixed(2)}\n` +
     `• Total Payments Recorded: ₹${totalPaid.toFixed(2)}\n\n` +

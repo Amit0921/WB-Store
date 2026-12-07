@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { THEME } from "../utils/theme";
+import { STORE_CONFIG } from "../utils/storeConfig";
+import { clearAuthSession } from "../api/axiosConfig";
 import Icon from "./ui/Icon";
 import Badge from "./ui/Badge";
 
@@ -16,9 +18,7 @@ export default function Topbar({ onToggleSidebar }) {
   const initials = (user?.fullName || user?.username || "A").charAt(0).toUpperCase();
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    localStorage.removeItem("refreshToken");
+    clearAuthSession();
     navigate("/login");
   };
 
@@ -172,7 +172,7 @@ export default function Topbar({ onToggleSidebar }) {
               boxShadow: "0 0 0 2px rgba(22, 163, 106, 0.2)",
             }}
           />
-          Jeypore Market • Counter Active
+          {STORE_CONFIG.marketLocation}
         </div>
 
         {/* Quick POS Link */}

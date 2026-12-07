@@ -49,7 +49,7 @@ export default function ProductCreate() {
             });
           }
         } catch {
-          setError("Failed to load product details.");
+          setError("Unable to load product catalog specifications.");
         } finally {
           setFetching(false);
         }
@@ -65,11 +65,11 @@ export default function ProductCreate() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) {
-      setError("Product Name is required.");
+      setError("Product or garment name is required.");
       return;
     }
     if (!form.defaultPrice || isNaN(form.defaultPrice) || Number(form.defaultPrice) < 0) {
-      setError("Please provide a valid default price.");
+      setError("Default selling price must be greater than or equal to ₹0.00.");
       return;
     }
 
@@ -94,7 +94,7 @@ export default function ProductCreate() {
       }
       navigate("/products");
     } catch (err) {
-      setError(err.response?.data?.message || `Failed to ${isEdit ? "update" : "create"} garment.`);
+      setError(err.response?.data?.message || `Unable to ${isEdit ? "update" : "register"} product in catalog. Please verify SKU uniqueness and server connectivity.`);
     } finally {
       setLoading(false);
     }

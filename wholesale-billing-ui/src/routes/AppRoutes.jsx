@@ -20,6 +20,9 @@ import PaymentReceipt from "../pages/payments/PaymentReceipt";
 import OutstandingDues from "../pages/reports/OutstandingDues";
 import SalesReport from "../pages/reports/SalesReport";
 import UserList from "../pages/users/UserList";
+import SourcingTrips from "../pages/sourcing/SourcingTrips";
+import ExpenseList from "../pages/expenses/ExpenseList";
+import StaffList from "../pages/staff/StaffList";
 import ProtectedRoute from "../components/ProtectedRoute";
 
 function AppRoutes() {
@@ -156,6 +159,32 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <RetailBilling />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Operations: Sourcing Trips, Shop Expenses, Staff */}
+        <Route
+          path="/sourcing"
+          element={
+            <ProtectedRoute>
+              <SourcingTrips />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/expenses"
+          element={
+            <ProtectedRoute>
+              <ExpenseList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/staff"
+          element={
+            <ProtectedRoute>
+              <StaffList />
             </ProtectedRoute>
           }
         />

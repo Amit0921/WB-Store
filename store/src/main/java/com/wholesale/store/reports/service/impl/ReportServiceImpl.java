@@ -70,15 +70,15 @@ public class ReportServiceImpl implements ReportService {
                 .collect(Collectors.toList());
 
         return DashboardMetricsResponse.builder()
-                .todaySales(todaySales)
-                .todayPayments(todayPayments)
-                .totalOutstandingDue(totalOutstandingDue)
-                .activeCustomers(activeCustomers)
-                .todayInvoicesCount(todayInvoicesCount)
-                .monthSales(monthSales)
-                .monthPayments(monthPayments)
-                .recentInvoices(recentResponses)
-                .topDueCustomers(topDueItems)
+                .todaySales(todaySales != null ? todaySales : BigDecimal.ZERO)
+                .todayPayments(todayPayments != null ? todayPayments : BigDecimal.ZERO)
+                .totalOutstandingDue(totalOutstandingDue != null ? totalOutstandingDue : BigDecimal.ZERO)
+                .activeCustomers(activeCustomers != null ? activeCustomers : 0L)
+                .todayInvoicesCount(todayInvoicesCount != null ? todayInvoicesCount : 0L)
+                .monthSales(monthSales != null ? monthSales : BigDecimal.ZERO)
+                .monthPayments(monthPayments != null ? monthPayments : BigDecimal.ZERO)
+                .recentInvoices(recentResponses != null ? recentResponses : new ArrayList<>())
+                .topDueCustomers(topDueItems != null ? topDueItems : new ArrayList<>())
                 .build();
     }
 
@@ -184,6 +184,9 @@ public class ReportServiceImpl implements ReportService {
         }
 
         BigDecimal directPayments = paymentRepository.getPaymentsCollectedBetween(start, end);
+        if (directPayments == null) {
+            directPayments = BigDecimal.ZERO;
+        }
 
         return MonthlySummaryReport.builder()
                 .year(year)
@@ -213,8 +216,8 @@ public class ReportServiceImpl implements ReportService {
                 .shopName(c.getShopName())
                 .ownerName(c.getOwnerName())
                 .phone(c.getPhone())
-                .currentDue(c.getCurrentDue())
-                .creditLimit(c.getCreditLimit())
+                .currentDue(c.getCurrentDue() != null ? c.getCurrentDue() : BigDecimal.ZERO)
+                .creditLimit(c.getCreditLimit() != null ? c.getCreditLimit() : BigDecimal.ZERO)
                 .oldestPendingInvoiceDate(oldest)
                 .daysOverdue(days)
                 .agingBracket(bracket)
@@ -230,12 +233,19 @@ public class ReportServiceImpl implements ReportService {
                 .customerId(c != null ? c.getId() : null)
                 .customerName(c != null ? (c.getShopName() != null ? c.getShopName() : c.getOwnerName()) : "Walk-in Customer")
                 .customerPhone(c != null ? c.getPhone() : null)
-                .finalAmount(inv.getFinalAmount())
-                .paidAmount(inv.getPaidAmount())
-                .dueAmount(inv.getDueAmount())
+                .customerGstin(c != null ? c.getGstin() : null)
+                .customerAddress(c != null ? c.getAddress() : null)
+                .finalAmount(inv.getFinalAmount() != null ? inv.getFinalAmount() : BigDecimal.ZERO)
+                .paidAmount(inv.getPaidAmount() != null ? inv.getPaidAmount() : BigDecimal.ZERO)
+                .dueAmount(inv.getDueAmount() != null ? inv.getDueAmount() : BigDecimal.ZERO)
+                .subtotal(inv.getSubtotal() != null ? inv.getSubtotal() : BigDecimal.ZERO)
+                .gstAmount(inv.getGstAmount() != null ? inv.getGstAmount() : BigDecimal.ZERO)
+                .discountAmount(inv.getDiscountAmount() != null ? inv.getDiscountAmount() : BigDecimal.ZERO)
                 .paymentStatus(inv.getPaymentStatus())
                 .invoiceStatus(inv.getInvoiceStatus())
                 .invoiceDate(inv.getInvoiceDate())
+                .notes(inv.getNotes() != null ? inv.getNotes() : "")
+                .items(new ArrayList<>())
                 .build();
     }
 }

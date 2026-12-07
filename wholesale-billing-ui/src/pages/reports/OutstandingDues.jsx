@@ -28,7 +28,7 @@ export default function OutstandingDues() {
         setData(res);
       } catch (err) {
         console.error("Error loading dues:", err);
-        setError("Failed to load outstanding dues report.");
+        setError("Unable to generate outstanding receivables aging report. Please check server connectivity.");
       } finally {
         setLoading(false);
       }

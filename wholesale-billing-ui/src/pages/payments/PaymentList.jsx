@@ -34,7 +34,7 @@ export default function PaymentList() {
       }
     } catch (err) {
       console.error("Error loading payments:", err);
-      setError("Failed to load payment receipts.");
+      setError("Unable to retrieve payment receipts ledger. Please verify server connectivity.");
     } finally {
       setLoading(false);
     }

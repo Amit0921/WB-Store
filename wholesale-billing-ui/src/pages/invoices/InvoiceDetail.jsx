@@ -7,14 +7,19 @@ import Badge from "../../components/ui/Badge";
 import Card from "../../components/ui/Card";
 import Icon from "../../components/ui/Icon";
 import { colors, radius, shadows } from "../../utils/theme";
+import { STORE_CONFIG } from "../../utils/storeConfig";
+import { useToast } from "../../context/ToastContext";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
 export default function InvoiceDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const [invoice, setInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
   const rawRoles = Array.isArray(currentUser?.roles) ? currentUser.roles : (currentUser?.roles ? Array.from(currentUser.roles) : []);
@@ -30,7 +35,7 @@ export default function InvoiceDetail() {
         setInvoice(data);
       } catch (err) {
         console.error("Error fetching invoice:", err);
-        setError("Failed to load invoice details.");
+        setError("Unable to retrieve invoice details. Please verify invoice ID and server connectivity.");
       } finally {
         setLoading(false);
       }
@@ -41,17 +46,19 @@ export default function InvoiceDetail() {
     window.print();
   };
 
-  const handleCancel = async () => {
-    if (!window.confirm("Are you sure you want to cancel and void this invoice? This will reverse any pending due on customer ledger.")) {
-      return;
-    }
+  const handleCancel = () => {
+    setShowCancelConfirm(true);
+  };
+
+  const handleConfirmCancel = async () => {
     try {
       setCancelling(true);
       const updated = await cancelInvoice(id);
       setInvoice(updated);
-      alert("Invoice has been cancelled and voided.");
+      setShowCancelConfirm(false);
+      toast.success(`Bill of Supply #${invoice?.invoiceNo || id} has been successfully cancelled and voided.`);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to cancel invoice.");
+      toast.error(err.response?.data?.message || "Failed to cancel invoice. Please verify ledger lock status or server connectivity.");
     } finally {
       setCancelling(false);
     }
@@ -176,7 +183,7 @@ export default function InvoiceDetail() {
               icon="printer"
               onClick={handlePrint}
             >
-              Print Tax Invoice (A4)
+              Print Bill of Supply (A4)
             </Button>
 
             {isOwner && !isCancelled && (
@@ -255,32 +262,38 @@ export default function InvoiceDetail() {
                   <Icon name="store" size={18} />
                 </div>
                 <div style={{ fontSize: 22, fontWeight: 800, color: colors.textPrimary, letterSpacing: "-0.5px" }}>
-                  WB-STORE WHOLESALE GARMENTS
+                  {STORE_CONFIG.tradeName}
                 </div>
               </div>
-              <div style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>
-                142/B Textile Market, Ring Road, Surat, Gujarat - 764001
+              <div style={{ fontSize: 11, fontWeight: 700, color: colors.primary, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 2 }}>
+                Prop: {STORE_CONFIG.legalName} • {STORE_CONFIG.constitution}
               </div>
-              <div style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
-                Phone: <strong style={{ color: colors.textPrimary }}>+91 98765 43210</strong> • GSTIN: <strong style={{ color: colors.textPrimary, fontFamily: "monospace" }}>24AAACW1234F1Z8</strong>
+              <div style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2, maxWidth: 520, lineHeight: 1.4 }}>
+                {STORE_CONFIG.address}
+              </div>
+              <div style={{ fontSize: 12, color: colors.textSecondary, marginTop: 3 }}>
+                Phone: <strong style={{ color: colors.textPrimary }}>{STORE_CONFIG.phone}</strong> • GSTIN: <strong style={{ color: colors.textPrimary, fontFamily: "monospace" }}>{STORE_CONFIG.gstin}</strong>
               </div>
             </div>
 
-            <div style={{ textAlign: "right" }}>
+            <div style={{ textAlign: "right", maxWidth: 360 }}>
               <div
                 style={{
                   display: "inline-block",
                   background: "#EEF2FF",
                   color: colors.primary,
-                  fontWeight: 700,
-                  fontSize: 11,
-                  padding: "4px 10px",
+                  fontWeight: 800,
+                  fontSize: 12,
+                  padding: "5px 12px",
                   borderRadius: radius.sm,
-                  marginBottom: 8,
-                  letterSpacing: "0.5px",
+                  marginBottom: 4,
+                  letterSpacing: "0.8px",
                 }}
               >
-                TAX INVOICE
+                {STORE_CONFIG.gst.documentTitle}
+              </div>
+              <div style={{ fontSize: 10, color: colors.danger, fontWeight: 600, fontStyle: "italic", marginBottom: 8, lineHeight: 1.3 }}>
+                {STORE_CONFIG.gst.legalSubheader}
               </div>
               <div style={{ fontSize: 17, fontWeight: 800, color: colors.textPrimary, fontFamily: "monospace" }}>
                 {invoice.invoiceNo}
@@ -288,7 +301,9 @@ export default function InvoiceDetail() {
               <div style={{ fontSize: 12, color: colors.textSecondary, marginTop: 3 }}>
                 Date: <strong style={{ color: colors.textPrimary }}>{formattedDate}</strong>
               </div>
-              <div style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>State Code: 24 (Gujarat)</div>
+              <div style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
+                State: Odisha (State Code: 21)
+              </div>
             </div>
           </div>
 
@@ -319,13 +334,13 @@ export default function InvoiceDetail() {
 
             <div style={{ textAlign: "right" }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: colors.textSecondary, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 6 }}>
-                TAX &amp; SUPPLY INFORMATION
+                SUPPLY &amp; COMPLIANCE INFO
               </div>
               <div style={{ fontSize: 13, color: colors.textPrimary }}>
                 Customer GSTIN: <strong style={{ fontFamily: "monospace" }}>{invoice.customerGstin || "URP (Unregistered)"}</strong>
               </div>
               <div style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>
-                Place of Supply: <strong style={{ color: colors.textPrimary }}>Gujarat (24)</strong>
+                Place of Supply: <strong style={{ color: colors.textPrimary }}>Odisha (21)</strong> • Intra-State
               </div>
               <div style={{ fontSize: 12, color: colors.textSecondary, marginTop: 4 }}>
                 Payment Status:{" "}
@@ -399,14 +414,14 @@ export default function InvoiceDetail() {
             >
               <div style={{ fontWeight: 700, color: colors.textPrimary, marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
                 <Icon name="credit-card" size={13} color={colors.primary} />
-                <span>BANK PAYMENT DETAILS</span>
+                <span>OFFICIAL BANK &amp; UPI PAYMENT DETAILS</span>
               </div>
-              <div>Bank: <strong>HDFC Bank Ltd</strong> (Ring Road Branch)</div>
-              <div>A/C Name: <strong>WB-Store Garments Wholesale</strong></div>
-              <div>A/C No: <strong style={{ fontFamily: "monospace" }}>50200012345678</strong> | IFSC: <strong style={{ fontFamily: "monospace" }}>HDFC0001234</strong></div>
-              <div>UPI ID: <strong style={{ color: colors.primary }}>wbstore@hdfcbank</strong></div>
+              <div>Bank: <strong>{STORE_CONFIG.bankDetails.bankName}</strong> ({STORE_CONFIG.bankDetails.branch})</div>
+              <div>A/C Name: <strong>{STORE_CONFIG.bankDetails.accountName}</strong></div>
+              <div>A/C No: <strong style={{ fontFamily: "monospace" }}>{STORE_CONFIG.bankDetails.accountNumber}</strong> | IFSC: <strong style={{ fontFamily: "monospace" }}>{STORE_CONFIG.bankDetails.ifsc}</strong></div>
+              <div>UPI ID: <strong style={{ color: colors.primary }}>{STORE_CONFIG.bankDetails.upiId}</strong></div>
               <div style={{ marginTop: 10, borderTop: `1px solid ${colors.border}`, paddingTop: 6, fontSize: 10, color: colors.textSecondary }}>
-                * Goods once sold will not be accepted back without prior written approval. Subject to Surat jurisdiction.
+                * Composition taxable person, not eligible to collect tax on supplies (Rule 49). Subject to Koraput / Jeypore jurisdiction.
               </div>
             </div>
 
@@ -428,10 +443,10 @@ export default function InvoiceDetail() {
                 </div>
               )}
 
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 14px", borderBottom: `1px solid ${colors.border}` }}>
-                <span style={{ color: colors.textSecondary }}>GST Tax (5%):</span>
-                <span style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-                  ₹{Number(invoice.gstAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 14px", borderBottom: `1px solid ${colors.border}`, fontSize: 11, background: "#F8FAFC" }}>
+                <span style={{ color: colors.textSecondary }}>Tax (Composition Scheme):</span>
+                <span style={{ fontWeight: 600, color: colors.textSecondary }}>
+                  NIL (All-Inclusive)
                 </span>
               </div>
 
@@ -519,6 +534,18 @@ export default function InvoiceDetail() {
           }
         }
       `}</style>
+      <ConfirmDialog
+        isOpen={showCancelConfirm}
+        onClose={() => setShowCancelConfirm(false)}
+        onConfirm={handleConfirmCancel}
+        title="Void Bill of Supply"
+        subtitle={`Invoice #${invoice?.invoiceNo || id}`}
+        message="Are you sure you want to cancel and void this invoice? This action will reverse any remaining dues on the customer ledger and mark this Bill of Supply as VOID. This action cannot be undone."
+        confirmText="Void Bill of Supply"
+        cancelText="Keep Active"
+        variant="danger"
+        loading={cancelling}
+      />
     </MainLayout>
   );
 }

@@ -22,7 +22,7 @@ export default function CustomerEdit() {
       .then((r) => setForm(r.data || r))
       .catch((err) => {
         console.error("Error loading customer:", err);
-        setError("Failed to load customer profile details.");
+        setError("Unable to retrieve customer profile. Please verify server connectivity.");
       })
       .finally(() => setLoading(false));
   }, [id]);
@@ -54,7 +54,7 @@ export default function CustomerEdit() {
       });
       navigate("/customers");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to update customer profile.");
+      setError(err.response?.data?.message || "Unable to update customer account profile. Please verify input data and server connectivity.");
     } finally {
       setSaving(false);
     }

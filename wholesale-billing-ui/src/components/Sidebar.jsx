@@ -13,6 +13,14 @@ const menuGroups = [
     ],
   },
   {
+    section: "Operations & Sourcing",
+    items: [
+      { title: "Sourcing & Purchases", path: "/sourcing", icon: "package" },
+      { title: "Shop Expenses", path: "/expenses", icon: "trending-down" },
+      { title: "Staff & Salary", path: "/staff", icon: "users" },
+    ],
+  },
+  {
     section: "Directory",
     items: [
       { title: "Customers", path: "/customers", icon: "users" },
@@ -36,7 +44,7 @@ const menuGroups = [
     section: "Administration",
     adminOnly: true,
     items: [
-      { title: "Staff & Users", path: "/users", icon: "shield-check" },
+      { title: "System Users", path: "/users", icon: "shield-check" },
     ],
   },
 ];

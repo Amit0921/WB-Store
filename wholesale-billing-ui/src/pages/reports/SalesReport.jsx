@@ -13,6 +13,7 @@ import { colors, radius, shadows } from "../../utils/theme";
 
 export default function SalesReport() {
   const [activeTab, setActiveTab] = useState("daily"); // "daily" | "monthly"
+  const [channelFilter, setChannelFilter] = useState("ALL"); // "ALL" | "WHOLESALE" | "RETAIL"
 
   // Daily State
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
@@ -178,120 +179,229 @@ export default function SalesReport() {
               />
             </div>
 
-            {/* Daily Metrics */}
-            <div className="grid-cols-4-responsive" style={{ marginBottom: 20 }}>
-              <StatCard
-                title="Net Sales Revenue"
-                value={`₹${Number(dailyData?.netSales || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
-                caption={`${dailyData?.totalInvoices || 0} total invoices issued`}
-                icon="bar-chart"
-              />
-              <StatCard
-                title="Immediate Collections"
-                value={`₹${Number(dailyData?.cashCollections || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
-                caption="Cash &amp; instant UPI received"
-                icon="credit-card"
-              />
-              <StatCard
-                title="Credit Given (Dues)"
-                value={`₹${Number(dailyData?.creditIssued || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
-                caption="Billed to customer ledger"
-                icon="alert-triangle"
-              />
-              <StatCard
-                title="GST Tax Collected"
-                value={`₹${Number(dailyData?.gstCollected || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
-                caption="Included in net sales total"
-                icon="file-text"
-              />
-            </div>
+            {/* Segregated Sales Computation */}
+            {(() => {
+              const isRetailInvoice = (inv) => {
+                const name = (inv.customerName || "").toLowerCase();
+                const notes = (inv.notes || "").toLowerCase();
+                return (
+                  name.includes("walk-in") ||
+                  name.includes("walkin") ||
+                  name.includes("retail") ||
+                  name.includes("counter cash") ||
+                  notes.includes("retail") ||
+                  notes.includes("counter")
+                );
+              };
 
-            {/* Invoices List */}
-            <div
-              style={{
-                background: colors.surface,
-                borderRadius: radius.xl,
-                border: `1px solid ${colors.border}`,
-                overflow: "hidden",
-                boxShadow: shadows.xs,
-              }}
-            >
-              <div
-                style={{
-                  padding: "14px 18px",
-                  borderBottom: `1px solid ${colors.border}`,
-                  fontWeight: 700,
-                  fontSize: 14,
-                  color: colors.textPrimary,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <span>Daily Invoices Breakdown</span>
-                <span style={{ fontSize: 12, color: colors.textSecondary, fontWeight: 500 }}>Date: {selectedDate}</span>
-              </div>
+              const allInvoices = dailyData?.invoices || [];
+              const wholesaleInvoices = allInvoices.filter((inv) => !isRetailInvoice(inv));
+              const retailInvoices = allInvoices.filter((inv) => isRetailInvoice(inv));
 
-              {dailyLoading ? (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 240, color: colors.textSecondary, gap: 10 }}>
-                  <Icon name="spinner" size={18} className="spin" color={colors.primary} />
-                  <span style={{ fontSize: 13 }}>Compiling daily sales ledger...</span>
-                </div>
-              ) : !dailyData?.invoices || dailyData.invoices.length === 0 ? (
-                <div style={{ padding: 48, textAlign: "center", color: colors.textSecondary }}>
-                  No invoices created on {selectedDate}.
-                </div>
-              ) : (
-                <div className="table-responsive-container">
-                  <table style={{ width: "100%", minWidth: 640, borderCollapse: "collapse", fontSize: 13 }}>
-                    <thead>
-                      <tr style={{ background: colors.background, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
-                        <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px" }}>BILL #</th>
-                        <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px" }}>CUSTOMER</th>
-                        <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", textAlign: "right" }}>FINAL AMOUNT</th>
-                        <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", textAlign: "right" }}>PAID</th>
-                        <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", textAlign: "right" }}>CREDIT DUE</th>
-                        <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", textAlign: "center" }}>STATUS</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dailyData.invoices.map((inv) => (
-                        <tr key={inv.id} style={{ borderBottom: `1px solid ${colors.border}` }}>
-                          <td style={{ padding: "11px 16px", fontFamily: "monospace", fontWeight: 700 }}>
-                            <Link to={`/invoices/${inv.id}`} style={{ color: colors.primary, textDecoration: "none" }}>
-                              {inv.invoiceNo}
-                            </Link>
-                          </td>
-                          <td style={{ padding: "11px 16px", fontWeight: 600, color: colors.textPrimary }}>{inv.customerName}</td>
-                          <td style={{ padding: "11px 16px", textAlign: "right", fontWeight: 700, color: colors.textPrimary, fontVariantNumeric: "tabular-nums" }}>
-                            ₹{Number(inv.finalAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                          </td>
-                          <td style={{ padding: "11px 16px", textAlign: "right", color: colors.success, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-                            ₹{Number(inv.paidAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                          </td>
-                          <td
-                            style={{
-                              padding: "11px 16px",
-                              textAlign: "right",
-                              color: Number(inv.dueAmount || 0) > 0 ? colors.danger : colors.textSecondary,
-                              fontWeight: 700,
-                              fontVariantNumeric: "tabular-nums",
-                            }}
-                          >
-                            ₹{Number(inv.dueAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                          </td>
-                          <td style={{ padding: "11px 16px", textAlign: "center" }}>
-                            <Badge variant={inv.paymentStatus === "PAID" ? "success" : inv.paymentStatus === "PARTIAL" ? "warning" : "danger"}>
-                              {inv.paymentStatus}
-                            </Badge>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+              const wholesaleRevenue = wholesaleInvoices.reduce((sum, inv) => sum + (Number(inv.finalAmount) || 0), 0);
+              const retailRevenue = retailInvoices.reduce((sum, inv) => sum + (Number(inv.finalAmount) || 0), 0);
+              const combinedRevenue = wholesaleRevenue + retailRevenue;
+
+              const displayInvoices =
+                channelFilter === "WHOLESALE"
+                  ? wholesaleInvoices
+                  : channelFilter === "RETAIL"
+                  ? retailInvoices
+                  : allInvoices;
+
+              return (
+                <>
+                  {/* Segregated Revenue KPI Cards */}
+                  <div className="grid-cols-4-responsive" style={{ marginBottom: 20 }}>
+                    <StatCard
+                      title="Combined Total Sales (कुल)"
+                      value={`₹${combinedRevenue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
+                      caption={`${allInvoices.length} total bills issued today`}
+                      icon="bar-chart"
+                    />
+                    <StatCard
+                      title="Wholesale Sales (थोक)"
+                      value={`₹${wholesaleRevenue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
+                      caption={`${wholesaleInvoices.length} registered dealer bills`}
+                      icon="file-text"
+                    />
+                    <StatCard
+                      title="Retail Counter (रिटेल)"
+                      value={`₹${retailRevenue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
+                      caption={`${retailInvoices.length} walk-in counter slips`}
+                      icon="zap"
+                    />
+                    <StatCard
+                      title="Immediate Collections"
+                      value={`₹${Number(dailyData?.cashCollections || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
+                      caption="Cash &amp; UPI settlements"
+                      icon="credit-card"
+                    />
+                  </div>
+
+                  {/* Invoices List with Channel Filters */}
+                  <div
+                    style={{
+                      background: colors.surface,
+                      borderRadius: radius.xl,
+                      border: `1px solid ${colors.border}`,
+                      overflow: "hidden",
+                      boxShadow: shadows.xs,
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: "14px 18px",
+                        borderBottom: `1px solid ${colors.border}`,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <span style={{ fontWeight: 700, fontSize: 14, color: colors.textPrimary }}>
+                          Daily Sales Ledger ({selectedDate})
+                        </span>
+                      </div>
+
+                      {/* Channel Filter Pills */}
+                      <div className="no-print" style={{ display: "flex", gap: 6 }}>
+                        <button
+                          type="button"
+                          onClick={() => setChannelFilter("ALL")}
+                          style={{
+                            padding: "5px 12px",
+                            borderRadius: radius.md,
+                            border: `1px solid ${channelFilter === "ALL" ? colors.primary : colors.border}`,
+                            background: channelFilter === "ALL" ? colors.primary : "#FFF",
+                            color: channelFilter === "ALL" ? "#FFF" : colors.textSecondary,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          All Combined ({allInvoices.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setChannelFilter("WHOLESALE")}
+                          style={{
+                            padding: "5px 12px",
+                            borderRadius: radius.md,
+                            border: `1px solid ${channelFilter === "WHOLESALE" ? colors.primary : colors.border}`,
+                            background: channelFilter === "WHOLESALE" ? colors.primary : "#FFF",
+                            color: channelFilter === "WHOLESALE" ? "#FFF" : colors.textSecondary,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Wholesale Only ({wholesaleInvoices.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setChannelFilter("RETAIL")}
+                          style={{
+                            padding: "5px 12px",
+                            borderRadius: radius.md,
+                            border: `1px solid ${channelFilter === "RETAIL" ? colors.primary : colors.border}`,
+                            background: channelFilter === "RETAIL" ? colors.primary : "#FFF",
+                            color: channelFilter === "RETAIL" ? "#FFF" : colors.textSecondary,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Retail Counter ({retailInvoices.length})
+                        </button>
+                      </div>
+                    </div>
+
+                    {dailyLoading ? (
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 240, color: colors.textSecondary, gap: 10 }}>
+                        <Icon name="spinner" size={18} className="spin" color={colors.primary} />
+                        <span style={{ fontSize: 13 }}>Compiling daily sales ledger...</span>
+                      </div>
+                    ) : displayInvoices.length === 0 ? (
+                      <div style={{ padding: 48, textAlign: "center", color: colors.textSecondary }}>
+                        No invoices match the selected channel filter on {selectedDate}.
+                      </div>
+                    ) : (
+                      <div className="table-responsive-container">
+                        <table style={{ width: "100%", minWidth: 640, borderCollapse: "collapse", fontSize: 13 }}>
+                          <thead>
+                            <tr style={{ background: colors.background, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
+                              <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px" }}>BILL #</th>
+                              <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px" }}>CHANNEL</th>
+                              <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px" }}>CUSTOMER</th>
+                              <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", textAlign: "right" }}>FINAL AMOUNT</th>
+                              <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", textAlign: "right" }}>PAID</th>
+                              <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", textAlign: "right" }}>CREDIT DUE</th>
+                              <th style={{ padding: "11px 16px", color: colors.textSecondary, fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px", textAlign: "center" }}>STATUS</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {displayInvoices.map((inv) => {
+                              const isRet = isRetailInvoice(inv);
+                              return (
+                                <tr key={inv.id} style={{ borderBottom: `1px solid ${colors.border}` }}>
+                                  <td style={{ padding: "11px 16px", fontFamily: "monospace", fontWeight: 700 }}>
+                                    <Link to={`/invoices/${inv.id}`} style={{ color: colors.primary, textDecoration: "none" }}>
+                                      {inv.invoiceNo}
+                                    </Link>
+                                  </td>
+                                  <td style={{ padding: "11px 16px" }}>
+                                    <span
+                                      style={{
+                                        display: "inline-block",
+                                        padding: "2px 8px",
+                                        borderRadius: radius.sm,
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        background: isRet ? "#FFFBEB" : "#EEF0FD",
+                                        color: isRet ? "#92400E" : "#4C3CCE",
+                                        border: `1px solid ${isRet ? "#FDE68A" : "#C7D2FE"}`,
+                                      }}
+                                    >
+                                      {isRet ? "RETAIL" : "WHOLESALE"}
+                                    </span>
+                                  </td>
+                                  <td style={{ padding: "11px 16px", fontWeight: 600, color: colors.textPrimary }}>{inv.customerName}</td>
+                                  <td style={{ padding: "11px 16px", textAlign: "right", fontWeight: 700, color: colors.textPrimary, fontVariantNumeric: "tabular-nums" }}>
+                                    ₹{Number(inv.finalAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                                  </td>
+                                  <td style={{ padding: "11px 16px", textAlign: "right", color: colors.success, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+                                    ₹{Number(inv.paidAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                                  </td>
+                                  <td
+                                    style={{
+                                      padding: "11px 16px",
+                                      textAlign: "right",
+                                      color: Number(inv.dueAmount || 0) > 0 ? colors.danger : colors.textSecondary,
+                                      fontWeight: 700,
+                                      fontVariantNumeric: "tabular-nums",
+                                    }}
+                                  >
+                                    ₹{Number(inv.dueAmount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                                  </td>
+                                  <td style={{ padding: "11px 16px", textAlign: "center" }}>
+                                    <Badge variant={inv.paymentStatus === "PAID" ? "success" : inv.paymentStatus === "PARTIAL" ? "warning" : "danger"}>
+                                      {inv.paymentStatus}
+                                    </Badge>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         )}
 
@@ -368,9 +478,9 @@ export default function SalesReport() {
                 icon="credit-card"
               />
               <StatCard
-                title="GST Tax Component"
-                value={`₹${Number(monthlyData?.totalGstCollected || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
-                caption="Ready for GSTR-1 &amp; GSTR-3B compliance filing"
+                title="1% Composition Tax Reserve"
+                value={`₹${(Math.round(Number(monthlyData?.totalRevenue || 0) * 0.01)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
+                caption="Quarterly Form CMP-08 &amp; GSTR-4 liability"
                 icon="file-text"
               />
             </div>

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import MainLayout from "../../layouts/MainLayout";
 import { getAllCustomers } from "../../api/customerApi";
 import { createInvoice } from "../../api/invoiceApi";
+import { receivePayment } from "../../api/paymentApi";
 import { autocompleteProducts } from "../../api/productApi";
 import { THEME } from "../../utils/theme";
 import Icon from "../../components/ui/Icon";
@@ -23,6 +24,7 @@ export default function CreateInvoice() {
   const [gstPercentage, setGstPercentage] = useState("5");
   const [discountAmount, setDiscountAmount] = useState("0");
   const [paidAmount, setPaidAmount] = useState("0");
+  const [paymentMode, setPaymentMode] = useState("CASH");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -111,9 +113,9 @@ export default function CreateInvoice() {
       const payload = {
         customerId: Number(customerId),
         discountAmount: discount,
-        paidAmount: advance,
+        paidAmount: 0, // Kept 0 initially so gross bill debits ledger, then receivePayment posts official payment voucher
         gstPercentage: gstRate,
-        notes: notes || "Wholesale garment tax invoice",
+        notes: notes || "Wholesale garment bill of supply",
         items: items.map((it) => ({
           itemCode: it.itemCode || "GARMENT",
           itemName: it.itemName,
@@ -127,10 +129,26 @@ export default function CreateInvoice() {
       };
 
       const res = await createInvoice(payload);
+
+      // If an advance was paid upfront, post payment voucher to register in collections & ledger
+      if (advance > 0) {
+        try {
+          await receivePayment({
+            customerId: Number(customerId),
+            invoiceId: res.id,
+            amount: advance,
+            paymentMode: paymentMode,
+            notes: `Advance collection on Bill ${res.invoiceNo}`,
+          });
+        } catch (payErr) {
+          console.error("Auto advance registration note:", payErr);
+        }
+      }
+
       navigate(`/invoices/${res.id}`);
     } catch (err) {
       console.error("Error creating invoice:", err);
-      setError(err.response?.data?.message || "Failed to generate invoice.");
+      setError(err.response?.data?.message || "Unable to generate Bill of Supply. Please verify line items, inventory availability, and customer ledger status.");
     } finally {
       setLoading(false);
     }
@@ -381,7 +399,7 @@ export default function CreateInvoice() {
           {/* Notes Card */}
           <Card title="Invoice Remarks" subtitle="Optional transport / delivery notes">
             <Input
-              placeholder="e.g. Dispatched via Surat Roadways LR# 9482, Delivery at Surat Depot"
+              placeholder="e.g. Dispatched via Boriguma Transport LR# 9482, Delivery at Boriguma / Koraput"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
@@ -501,6 +519,33 @@ export default function CreateInvoice() {
                   ₹{dueAmount.toFixed(2)}
                 </strong>
               </div>
+
+              {advance > 0 && (
+                <div style={{ marginTop: 10 }}>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: THEME.colors.textSecondary, display: "block", marginBottom: 4 }}>
+                    PAYMENT MODE (भुगतान माध्यम)
+                  </label>
+                  <select
+                    value={paymentMode}
+                    onChange={(e) => setPaymentMode(e.target.value)}
+                    style={{
+                      width: "100%",
+                      padding: "7px 10px",
+                      border: `1px solid ${THEME.colors.border}`,
+                      borderRadius: THEME.radius.sm,
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      background: "#FFFFFF",
+                      outline: "none",
+                    }}
+                  >
+                    <option value="CASH">Cash (दुकान रोकड़)</option>
+                    <option value="UPI">UPI (GooglePay / PhonePe / QR)</option>
+                    <option value="BANK_TRANSFER">Bank Transfer (NEFT / RTGS)</option>
+                    <option value="CHEQUE">Cheque</option>
+                  </select>
+                </div>
+              )}
             </div>
 
             <Button

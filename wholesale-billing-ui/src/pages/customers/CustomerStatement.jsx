@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import MainLayout from "../../layouts/MainLayout";
 import { getCustomerById, getCustomerStatement, getCustomerSummary } from "../../api/customerApi";
 import { THEME } from "../../utils/theme";
+import { STORE_CONFIG } from "../../utils/storeConfig";
 import Icon from "../../components/ui/Icon";
 import Button from "../../components/ui/Button";
 
@@ -29,7 +30,7 @@ export default function CustomerStatement() {
         setStatement(stmtRes.data?.data || stmtRes || []);
       } catch (err) {
         console.error("Error loading statement:", err);
-        setError("Failed to load customer account statement.");
+        setError("Unable to retrieve customer account statement and ledger balance. Please verify server connectivity.");
       } finally {
         setLoading(false);
       }
@@ -56,7 +57,7 @@ export default function CustomerStatement() {
 
   const phone = customer?.phone || "";
   const whatsappMessage = encodeURIComponent(
-    `Namaste ${customer?.shopName || "Customer"},\n\nYour account ledger statement from WB-Store (Surat):\n` +
+    `Namaste ${customer?.shopName || "Customer"},\n\nYour account ledger statement from ${STORE_CONFIG.tradeName} (Boriguma):\n` +
     `• Outstanding Balance Due: ₹${currentDue.toFixed(2)}\n` +
     `• Total Invoiced: ₹${totalBilled.toFixed(2)}\n` +
     `• Total Payments Logged: ₹${totalPaid.toFixed(2)}\n\n` +
@@ -148,13 +149,16 @@ export default function CustomerStatement() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14, borderBottom: `2px solid ${THEME.colors.primary}`, paddingBottom: 16, marginBottom: 20 }}>
             <div>
               <div style={{ fontSize: "20px", fontWeight: 800, color: THEME.colors.textPrimary }}>
-                WB-STORE WHOLESALE GARMENTS
+                {STORE_CONFIG.tradeName}
               </div>
-              <div style={{ fontSize: "12px", color: THEME.colors.textSecondary, marginTop: 2 }}>
-                142/B Jeypore Textile Market, Ring Road, Jeypore, Odisha - 764001
+              <div style={{ fontSize: "11px", fontWeight: 700, color: THEME.colors.primary, textTransform: "uppercase" }}>
+                Prop: {STORE_CONFIG.legalName} • {STORE_CONFIG.constitution}
+              </div>
+              <div style={{ fontSize: "12px", color: THEME.colors.textSecondary, marginTop: 2, maxWidth: 480 }}>
+                {STORE_CONFIG.address}
               </div>
               <div style={{ fontSize: "11px", color: THEME.colors.textSecondary, marginTop: 2 }}>
-                Phone: +91 98765 43210 • GSTIN: 24AAACW1234F1Z8
+                Phone: {STORE_CONFIG.phone} • GSTIN: <strong style={{ fontFamily: "monospace" }}>{STORE_CONFIG.gstin}</strong>
               </div>
             </div>
 

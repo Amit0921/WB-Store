@@ -10,9 +10,12 @@ import Input from "../../components/ui/Input";
 import Select from "../../components/ui/Select";
 import Icon from "../../components/ui/Icon";
 import { colors, radius, shadows } from "../../utils/theme";
+import { useToast } from "../../context/ToastContext";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
 export default function CreatePayment() {
   const navigate = useNavigate();
+  const toast = useToast();
   const [searchParams] = useSearchParams();
   const preselectedCustomerId = searchParams.get("customerId");
   const preselectedInvoiceId = searchParams.get("invoiceId");
@@ -26,6 +29,7 @@ export default function CreatePayment() {
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showAdvanceConfirm, setShowAdvanceConfirm] = useState(false);
 
   useEffect(() => {
     getAllCustomers()
@@ -51,21 +55,24 @@ export default function CreatePayment() {
   const remainingDue = Math.max(0, currentDue - payAmt);
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (!customerId) {
-      setError("Please select a customer.");
+      setError("Please select a customer profile to credit payment.");
       return;
     }
     if (payAmt <= 0) {
-      setError("Payment amount must be greater than zero.");
+      setError("Payment collection amount must be greater than ₹0.00.");
       return;
     }
     if (payAmt > currentDue && currentDue > 0) {
-      if (!window.confirm("Payment amount exceeds current due. Continue as advance?")) {
-        return;
-      }
+      setShowAdvanceConfirm(true);
+      return;
     }
 
+    await executePayment();
+  };
+
+  const executePayment = async () => {
     setLoading(true);
     setError("");
 
@@ -80,7 +87,8 @@ export default function CreatePayment() {
       };
 
       const res = await receivePayment(payload);
-      alert("Payment recorded successfully and posted to ledger!");
+      setShowAdvanceConfirm(false);
+      toast.success("Payment receipt recorded successfully and posted to ledger!");
       if (res && res.id) {
         navigate(`/payments/${res.id}`);
       } else {
@@ -88,7 +96,7 @@ export default function CreatePayment() {
       }
     } catch (err) {
       console.error("Error recording payment:", err);
-      setError(err.response?.data?.message || "Failed to record payment.");
+      setError(err.response?.data?.message || "Unable to record payment voucher. Please verify ledger balance and server connectivity.");
     } finally {
       setLoading(false);
     }
@@ -314,6 +322,19 @@ export default function CreatePayment() {
           </form>
         </Card>
       </div>
+
+      <ConfirmDialog
+        isOpen={showAdvanceConfirm}
+        onClose={() => setShowAdvanceConfirm(false)}
+        onConfirm={executePayment}
+        title="Confirm Advance Payment Credit"
+        subtitle={`Current Ledger Due: ₹${currentDue.toLocaleString("en-IN")}`}
+        message={`The entered collection amount of ₹${payAmt.toLocaleString("en-IN")} exceeds the currently outstanding ledger balance of ₹${currentDue.toLocaleString("en-IN")}. Do you wish to proceed and record the surplus of ₹${(payAmt - currentDue).toLocaleString("en-IN")} as an advance credit on the customer's account?`}
+        confirmText="Post as Advance Credit"
+        cancelText="Review Amount"
+        variant="primary"
+        loading={loading}
+      />
     </MainLayout>
   );
 }

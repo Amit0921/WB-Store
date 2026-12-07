@@ -9,9 +9,11 @@ import Badge from "../../components/ui/Badge";
 import Input from "../../components/ui/Input";
 import DataTable from "../../components/ui/DataTable";
 import PageHeader from "../../components/ui/PageHeader";
+import { useToast } from "../../context/ToastContext";
 
 export default function CustomerList() {
   const navigate = useNavigate();
+  const toast = useToast();
   const [searchParams] = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
 
@@ -46,13 +48,14 @@ export default function CustomerList() {
   }, []);
 
   const handleToggleStatus = async (customer) => {
+    const nextStatus = customer.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
     try {
-      const nextStatus = customer.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
       await updateCustomerStatus(customer.id, nextStatus);
+      toast.success(`Customer profile "${customer.shopName || customer.ownerName}" status changed to ${nextStatus}.`);
       loadCustomers();
     } catch (error) {
       console.error(error);
-      alert("Failed to update customer status");
+      toast.error(error.response?.data?.message || "Failed to update customer account status. Please verify network connectivity.");
     }
   };
 

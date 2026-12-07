@@ -52,7 +52,7 @@ export default function CustomerCreate() {
 
       navigate("/customers");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to create customer account.");
+      setError(err.response?.data?.message || "Unable to register customer profile. Please verify trade name, mobile number, and GST credentials.");
     } finally {
       setLoading(false);
     }

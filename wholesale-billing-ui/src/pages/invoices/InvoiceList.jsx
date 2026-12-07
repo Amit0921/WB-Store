@@ -34,7 +34,7 @@ export default function InvoiceList() {
       }
     } catch (err) {
       console.error("Error loading invoices:", err);
-      setError("Failed to load invoices.");
+      setError("Unable to retrieve invoice register. Please verify server connectivity.");
     } finally {
       setLoading(false);
     }

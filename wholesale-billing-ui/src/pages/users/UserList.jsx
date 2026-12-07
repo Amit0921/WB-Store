@@ -11,8 +11,10 @@ import Select from "../../components/ui/Select";
 import Modal from "../../components/ui/Modal";
 import Icon from "../../components/ui/Icon";
 import { colors, radius, shadows } from "../../utils/theme";
+import { useToast } from "../../context/ToastContext";
 
 export default function UserList() {
+  const toast = useToast();
   const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
   const rawRoles = Array.isArray(currentUser?.roles)
     ? currentUser.roles
@@ -67,7 +69,7 @@ export default function UserList() {
       setUsers(data || []);
     } catch (err) {
       console.error("Error loading users:", err);
-      setError("Failed to load users list.");
+      setError("Unable to retrieve operator directory. Please verify server connectivity.");
     } finally {
       setLoading(false);
     }
@@ -81,31 +83,29 @@ export default function UserList() {
     const nextActive = !user.active;
     try {
       await updateUserStatus(user.id, nextActive);
-      setSuccess(`User status updated to ${nextActive ? "ACTIVE" : "INACTIVE"}`);
+      toast.success(`Operator @${user.username} authorization status changed to ${nextActive ? "ACTIVE" : "INACTIVE"}.`);
       loadUsers();
-      setTimeout(() => setSuccess(""), 3000);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to update user status.");
+      toast.error(err.response?.data?.message || "Failed to update user authorization status.");
     }
   };
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     if (!createForm.fullName || !createForm.username || !createForm.phone || !createForm.password) {
-      setError("Please fill in all required fields.");
+      setError("Operator full name, username, contact number, and security password are required.");
       return;
     }
     try {
       setActionLoading(true);
       setError("");
       await createUser(createForm);
-      setSuccess("New staff account created successfully!");
+      toast.success("New operator credentials created and registered successfully.");
       setShowCreateModal(false);
       setCreateForm({ fullName: "", username: "", email: "", phone: "", password: "", role: "BILLING_STAFF" });
       loadUsers();
-      setTimeout(() => setSuccess(""), 3000);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to create user account.");
+      setError(err.response?.data?.message || "Unable to create operator account. Username or contact may already be in use.");
     } finally {
       setActionLoading(false);
     }
@@ -134,12 +134,11 @@ export default function UserList() {
         phone: editForm.phone,
         role: editForm.role,
       });
-      setSuccess("User account updated successfully!");
+      toast.success(`User profile @${editForm.username || "operator"} updated successfully.`);
       setShowEditModal(false);
       loadUsers();
-      setTimeout(() => setSuccess(""), 3000);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to update user.");
+      setError(err.response?.data?.message || "Unable to update operator account details. Please verify input data.");
     } finally {
       setActionLoading(false);
     }
@@ -158,22 +157,21 @@ export default function UserList() {
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setError("New passwords do not match.");
+      setError("Security password and confirmation password do not match.");
       return;
     }
     if (passwordForm.newPassword.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError("Security password must contain at least 6 characters.");
       return;
     }
     try {
       setActionLoading(true);
       setError("");
       await changeUserPassword(passwordForm.id, { newPassword: passwordForm.newPassword });
-      setSuccess(`Password for @${passwordForm.username} changed successfully!`);
+      toast.success(`Security password for @${passwordForm.username} updated successfully.`);
       setShowPasswordModal(false);
-      setTimeout(() => setSuccess(""), 3000);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to change password.");
+      setError(err.response?.data?.message || "Unable to change operator password. Please verify server connectivity.");
     } finally {
       setActionLoading(false);
     }

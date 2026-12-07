@@ -4,6 +4,7 @@ import MainLayout from "../../layouts/MainLayout";
 import { getAllCustomers, createCustomer, searchCustomers } from "../../api/customerApi";
 import { autocompleteProducts } from "../../api/productApi";
 import { createInvoice } from "../../api/invoiceApi";
+import { receivePayment } from "../../api/paymentApi";
 import PageHeader from "../../components/ui/PageHeader";
 import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
@@ -12,6 +13,8 @@ import Select from "../../components/ui/Select";
 import Badge from "../../components/ui/Badge";
 import Icon from "../../components/ui/Icon";
 import { colors, radius, shadows } from "../../utils/theme";
+import { STORE_CONFIG } from "../../utils/storeConfig";
+import BulkRetailSettlementModal from "../../components/billing/BulkRetailSettlementModal";
 
 export default function RetailBilling() {
   const navigate = useNavigate();
@@ -34,6 +37,7 @@ export default function RetailBilling() {
 
   // Completed thermal bill slip state
   const [completedBill, setCompletedBill] = useState(null);
+  const [showBulkModal, setShowBulkModal] = useState(false);
 
   useEffect(() => {
     getAllCustomers()
@@ -96,8 +100,9 @@ export default function RetailBilling() {
   const selectedWholesaleCustomer = wholesaleCustomers.find((c) => String(c.id) === String(selectedCustomerId));
 
   const subtotal = items.reduce((s, it) => s + Number(it.quantity || 0) * Number(it.rate || 0), 0);
-  const gstAmount = Math.round((subtotal * 5) / 100);
-  const grandTotal = subtotal + gstAmount;
+  // Composition Scheme (Section 10 / Rule 49): No customer GST line; prices are all-inclusive
+  const gstAmount = 0;
+  const grandTotal = subtotal;
   const changeDue = Math.max(0, (Number(cashTendered) || 0) - grandTotal);
 
   const handleCompleteSale = async () => {
@@ -213,9 +218,9 @@ export default function RetailBilling() {
 
       const payload = {
         customerId: Number(custId),
-        gstPercentage: 5,
+        gstPercentage: 0, // Composition Scheme: 0% charged to buyer
         discountAmount: 0,
-        paidAmount: grandTotal, // Immediate full payment for retail counter
+        paidAmount: 0, // Kept 0 initially so receivePayment records payment voucher in collections
         notes: `Retail Counter Sale (${paymentMode})`,
         items: items.map((it) => ({
           itemCode: it.itemCode || "RET-ITEM",
@@ -230,6 +235,19 @@ export default function RetailBilling() {
       };
 
       const inv = await createInvoice(payload);
+
+      // Auto-post payment voucher into payments table
+      try {
+        await receivePayment({
+          customerId: Number(custId),
+          invoiceId: inv.id,
+          amount: grandTotal,
+          paymentMode: paymentMode || "CASH",
+          notes: `Retail counter settlement (${paymentMode}) on Bill ${inv.invoiceNo}`,
+        });
+      } catch (payErr) {
+        console.warn("Retail payment voucher note:", payErr);
+      }
       setCompletedBill({
         billNo: inv.invoiceNo,
         date: new Date(),
@@ -244,7 +262,7 @@ export default function RetailBilling() {
       });
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || err.message || "Failed to complete retail sale.");
+      setError(err.response?.data?.message || err.message || "Unable to finalize retail sale transaction. Please verify terminal printer status or server connectivity.");
     } finally {
       setLoading(false);
     }
@@ -276,14 +294,24 @@ export default function RetailBilling() {
             badge="Counter Active"
             badgeVariant="success"
             actions={
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="file-text"
-                onClick={() => navigate("/invoices")}
-              >
-                View Invoices
-              </Button>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon="zap"
+                  onClick={() => setShowBulkModal(true)}
+                >
+                  Day-End Bulk Retail Close (दिन का काउंटर बंद)
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="file-text"
+                  onClick={() => navigate("/invoices")}
+                >
+                  View Invoices
+                </Button>
+              </div>
             }
           />
         </div>
@@ -347,12 +375,18 @@ export default function RetailBilling() {
               }}
             >
               <div style={{ textAlign: "center", marginBottom: 14 }}>
-                <div style={{ fontSize: 16, fontWeight: 900, letterSpacing: "1px" }}>WB-STORE</div>
-                <div style={{ fontSize: 10, color: colors.textSecondary }}>RETAIL GARMENTS COUNTER</div>
-                <div style={{ fontSize: 10, color: colors.textSecondary }}>Jeypore Textile Market, Odisha</div>
-                <div style={{ fontSize: 10, color: colors.textSecondary }}>Ph: +91 98765 43210</div>
-                <div style={{ fontSize: 10, borderBottom: "1px dashed #000", paddingBottom: 6, marginTop: 4 }}>
-                  GSTIN: 24AAACW1234F1Z8
+                <div style={{ fontSize: 16, fontWeight: 900, letterSpacing: "1px" }}>{STORE_CONFIG.tradeName}</div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: colors.textSecondary }}>Prop: {STORE_CONFIG.legalName}</div>
+                <div style={{ fontSize: 10, color: colors.textSecondary, marginTop: 2 }}>{STORE_CONFIG.shortAddress}</div>
+                <div style={{ fontSize: 10, color: colors.textSecondary }}>Ph: {STORE_CONFIG.phone}</div>
+                <div style={{ fontSize: 10, fontWeight: 700, marginTop: 2 }}>
+                  GSTIN: {STORE_CONFIG.gstin}
+                </div>
+                <div style={{ display: "inline-block", fontSize: 9, fontWeight: 800, background: "#000", color: "#fff", padding: "2px 6px", marginTop: 4, letterSpacing: "0.5px" }}>
+                  {STORE_CONFIG.gst.documentTitle}
+                </div>
+                <div style={{ fontSize: 8, color: colors.textSecondary, fontStyle: "italic", marginTop: 2, borderBottom: "1px dashed #000", paddingBottom: 6 }}>
+                  {STORE_CONFIG.gst.legalSubheader}
                 </div>
               </div>
 
@@ -391,15 +425,15 @@ export default function RetailBilling() {
 
               <div style={{ borderTop: "1px dashed #000", paddingTop: 6, marginBottom: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
-                  <span>Subtotal:</span>
+                  <span>Gross Total:</span>
                   <span>₹{completedBill.subtotal.toFixed(2)}</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
-                  <span>GST (5%):</span>
-                  <span>₹{completedBill.gstAmount.toFixed(2)}</span>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: colors.textSecondary }}>
+                  <span>Tax (Composition):</span>
+                  <span>NIL / All-Inclusive</span>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 900, marginTop: 4 }}>
-                  <span>NET TOTAL:</span>
+                  <span>NET PAYABLE:</span>
                   <span>₹{completedBill.grandTotal.toFixed(2)}</span>
                 </div>
               </div>
@@ -863,6 +897,14 @@ export default function RetailBilling() {
           }
         }
       `}</style>
+      {/* Day-End Bulk Retail Settlement Modal */}
+      <BulkRetailSettlementModal
+        isOpen={showBulkModal}
+        onClose={() => setShowBulkModal(false)}
+        onSuccess={() => {
+          // Success callback
+        }}
+      />
     </MainLayout>
   );
 }
